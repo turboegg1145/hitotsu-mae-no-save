@@ -1,0 +1,81 @@
+desc:Accent | electronic percussion for listening studies
+tags: instrument percussion
+slider1:-6<-36,6,.1>Level
+slider2:56<36,93,1>Kick base (Hz)
+slider3:1<.4,2.5,.01>Body length
+slider4:0<-12,6,.1>Noise trim
+slider5:1<.35,2,.01>Pitch
+in_pin:none
+out_pin:Left
+out_pin:Right
+@init
+tau=2*$pi;dt=1/srate;seed=383;
+ext_tail_size=srate;mi=0;
+function gen() ( seed=(seed*16807)%2147483647;seed/1073741824-1; );
+function sat(x) local(z) ( x=min(3,max(-3,x));z=x*x;x*(27+z)/(27+9*z); );
+function band(x,h,l) instance(a,b) (a+=h*(x-a);b+=l*(a-b);a-b;);
+function midi_on(k,v) local(p) (
+ p=4200+k*10;
+ p[0]=1;p[1]=0;p[2]=v;p[3]=0;p[4]=0;p[5]=0;
+);
+@slider
+out=10^(slider1/20);body=slider3;air=10^(slider4/20);tune=slider5;
+@block
+count=idx=clock=0;
+while(midirecv(t,m,d,v))(
+ (m&240)==144 && v>0 && count<4020 && d>=35 && d<=56 ? (count[0]=t;count[1]=d;count[2]=v/127;count+=3;);
+);
+@sample
+while(idx<count && idx[0]<=clock)(midi_on(idx[1],idx[2]);idx+=3;);
+clock+=1;x=gen();wl=gen();wh=gen();
+n1=m.band(x,.53,.13);n2=h.band(wl,.86,.38);n3=r.band(wh,.88,.48);
+s=sl=sr=0;
+k=35;
+loop(22,
+ p=4200+k*10;
+ p[0]?(
+  t=p[1];a=t/body;v=p[2];f=0;
+  k==36?(
+   p[3]+=tau*dt*(slider2+107*exp(-54*t)+490*exp(-451*t));
+   body1=sin(p[3])*exp(-a*9.3)+.28*sin(2*p[3]+.15)*exp(-a*23);
+   f=.95*sat(1.68*body1)+air*.57*(x*.8+n1)*exp(-t*320);
+   f*=min(1,t*4200);
+  );
+  k==35?(
+   f=air*(n1+n2*1.04)*exp(-t*98)+(.76*sin(3120*tau*t)+.31*sin(1920*tau*t))*exp(-t*195);
+  );
+  k==37?( // two tuned keys inside the short tap
+   f=(.65*sin(193*tau*t*tune)+.64*sin(310*tau*t*tune))*exp(-33*a)
+     +(.25*sin(1413*tau*t)+.34*sin(2617*tau*t))*exp(-160*t)+air*(n1*2+n2*1.89)*exp(-110*t);
+  );
+  k==38?(
+   p[3]+=tau*dt*(189*tune+98*exp(-t*135));
+   f=(sin(p[3])+.28*sin(p[3]*1.594))*exp(-28*a)
+     +air*(n1*1.65+n2*1.92+.25*x)*exp(-22*a)*(.76+.24*cos(t*239));
+  );
+  k==39?(
+   multi=exp(-t*295)+(t>.008?1.05*exp(-max(0,t-.008)*200):0)+(t>.018?.9*exp(-max(0,t-.018)*182):0);
+   f=(n1*2.56+.39*x)*air*(multi+.646*exp(-a*19));
+   sl+=v*air*n2*.74*exp(-a*24);sr+=v*air*n3*.74*exp(-a*24);
+  );
+  k==40||k==42||k==44||k==46?(
+   f=air*(n2*2.5+n3*1.71+.11*sin(7412*tau*t))*exp(-a*(k==46?22:k==42?83:k==44?57:187));
+  );
+  k==47||k==41?( // bent percussion
+   p[3]+=tau*dt*(k==47?107*tune+424*exp(-10.9*a):128*tune+67*exp(-34*t));
+   f=(sin(p[3])+.61*sin(2.011*p[3])+.26*sin(3.021*p[3]))*exp(-a*(k==47?8:20))+.72*n1*air*exp(-a*40);
+  );
+  k==55||k==56?( // filter sweep through harmonics
+   z=min(1,a*(k==55?1.79:3.84));
+   hz=k==55?1177/(1+z*4.9):243+1550*z*z;
+   p[3]+=tau*dt*hz;
+   f=sat(1.7*sin(p[3]+.42*sin(p[3]*2.993)))+.48*sin(p[3]*1.995)+.25*sin(p[3]*3);
+   f*=sin(z*$pi)^.89*(1-z*.74);
+  );
+  s+=f*v^1.48;p[1]+=dt;
+  a>.86?p[0]=0;
+ );
+ k+=1;
+);
+spl0=(s+sl)*out;spl1=(s+sr)*out;
+

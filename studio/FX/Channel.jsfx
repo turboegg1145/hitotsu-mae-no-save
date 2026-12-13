@@ -1,0 +1,78 @@
+desc:Glasshouse / channel EQ, dynamics and width
+tags: EQ compressor stereo
+slider1:0<-48,48,0.1>Trim (dB)
+slider2:28<10,1500,1:log>HP (Hz)
+slider3:20500<800,22000,1:log>LP (Hz)
+slider4:320<20,16000,1:log>Bell A (Hz)
+slider5:0<-15,15,.1>Bell A (dB)
+slider6:.9<.18,8,.01>Bell A (Q)
+slider7:2200<20,16000,1:log>Bell B (Hz)
+slider8:0<-15,15,.1>Bell B (dB)
+slider9:1<.18,8,.01>Bell B (Q)
+slider10:0<-12,12,.1>Air (dB)
+slider11:-22<-55,6,.1>Threshold (dBFS)
+slider12:1<1,14,.1>Ratio
+slider13:9<.2,150,.1>Attack (ms)
+slider14:95<8,600,1>Release (ms)
+slider15:0<0,26,.1>Colour
+slider16:0<-40,40,.1>Makeup (dB)
+slider17:100<0,200,1>Width (%)
+slider18:0<0,100,1>De-ess (%)
+in_pin:Left
+in_pin:Right
+out_pin:Left
+out_pin:Right
+@init
+function db(d) ( exp(d*.11512925465); );
+function coeff(hz,dbv,q,type)
+ instance(b0,b1,b2,a1,a2,s0,s1,t0,t1) local(w,cs,al,a,inv) (
+ w=min(3.07,hz*2*$pi/srate);cs=cos(w);al=sin(w)/(2*q);
+ a=sqrt(db(dbv));
+ inv=1/(1+al/a);a1=-2*cs*inv;a2=(1-al/a)*inv;
+ type==0 ? (b0=(1+cs)*.5*inv;b1=-2*b0;b2=b0;):
+ type==1 ? (b0=(1-cs)*.5*inv;b1=2*b0;b2=b0;):
+ (b0=(1+al*a)*inv;b1=a1;b2=(1-al*a)*inv;);
+);
+function tick() instance(b0,b1,b2,a1,a2,s0,s1,t0,t1) local(v,u) (
+ v=b0*ml+s0; s0=ml*b1-a1*v+s1; s1=ml*b2-a2*v; ml=v;
+ u=b0*mr+t0; t0=mr*b1-a1*u+t1; t1=mr*b2-a2*u; mr=u;
+);
+function sat(x) local(a) (a=x*x;x*(27+a)/(27+9*a););
+trim=1;rms=0;ext_tail_size=18000;
+@slider
+trim=db(slider1);out=db(slider16);
+high.coeff(slider2,0,.707,0);low.coeff(slider3,0,.707,1);
+a.coeff(slider4,slider5,slider6,2);
+b.coeff(slider7,slider8,slider9,2);
+airF=1-exp(-2*$pi*6150/srate);
+airG=db(slider10)-1; airG*=1.46;
+rth=1/db(2*slider11);powr=.5*(1/slider12-1);
+att=1-exp(-1000/(slider13*srate));rel=1-exp(-1000/(slider14*srate));
+dr=db(slider15);wid=slider17*.01;
+ds=slider18*.01;datt=1-exp(-1100/srate);drel=1-exp(-23/srate);
+@sample
+ml=spl0*trim;mr=spl1*trim;
+high.tick(); low.tick(); slider5!=0?a.tick(); slider8!=0?b.tick();
+(slider10!=0||ds>0)?(
+ afl+=airF*(ml-afl);afr+=airF*(mr-afr);
+ lhi=ml-afl;rhi=mr-afr;
+ de=0;
+ ds>0?(
+   ehi=max(lhi*lhi,rhi*rhi);
+   ess+=(ehi-ess)*(ehi>ess?datt:drel);
+   de=ds*min(1.35,max(0,sqrt(ess)*27-.39));
+ );
+ ml+=lhi*(airG-de);mr+=rhi*(airG-de);
+);
+slider12>1?(
+ ac=max(ml*ml,mr*mr);
+ rms+=(ac-rms)*(ac>rms?att:rel);
+ gr=max(1,rms*rth)^powr;
+ ml*=gr;mr*=gr;
+);
+slider15>0?(
+ ml=sat(max(-3,min(3,ml*dr)))/dr;
+ mr=sat(max(-3,min(3,mr*dr)))/dr;
+);
+mid=.5*(ml+mr);side=.5*(ml-mr)*wid;
+spl0=(mid+side)*out;spl1=(mid-side)*out;

@@ -1,0 +1,100 @@
+desc:Return | cartridge, buttons and air
+tags: instrument sound design
+// 48,49 charge   50 release   51,52 undo   53 heart   54 paper   55 button   56 rewind   57 bloom
+slider1:-13<-36,0,.1>Level
+slider2:3<0,11,1>Key from C
+slider3:80<0,100,.1>Spread
+in_pin:none
+out_pin:L
+out_pin:R
+@init
+seed=7377;
+dt=1/srate;tau=2*$pi;ext_tail_size=srate*6;
+function noise() ( seed=(seed*16807)%2147483647;seed/1073741824-1; );
+function air(x) instance(h,l) (h+=.68*(x-h);l+=.096*(h-l);h-l;);
+function start(k,vel) local(p) (
+ p=3000+(k-48)*16;
+ p[0]=1;p[1]=0;p[2]=vel;p[3]=p[4]=p[5]=p[6]=p[7]=0;
+);
+function wrap(y) (y-floor(y););
+function tri(y) (4*abs(wrap(y)-.5)-1;);
+function ping(x,f,l) (sin(tau*f*x)*exp(-x/l););
+@slider
+gain=10^(slider1/20);
+key=261.625565*2^(slider2/12);
+width=slider3*.01;
+@block
+unit=15/max(40,tempo);
+i=n=clk=0;
+while(midirecv(ts,st,k,v))(
+ (st&240)==144&&v>0&&k>=48&&k<=57&&n<2950?(n[0]=ts;n[1]=k;n[2]=v/127;n+=3;);
+);
+@sample
+while(i<n && i[0]<=clk)(start(i[1],i[2]);i+=3;);
+clk+=1;
+sl=sr=0;ll=a.air(noise());rr=b.air(noise());nn=(ll+rr)*.5;
+k=48;p=3000;
+loop(10,
+ p[0]?(
+  t=p[1];v=p[2];u=t/unit;f=0;s=0;
+  k==48||k==49?(
+   d=k==48?16:8;
+   w=min(1,u/d);
+   cf=.055+.39*w*w;
+   p[3]+=cf*(nn-p[3]);p[4]+=(cf*.3)*(p[3]-p[4]);
+   p[5]+=cf*(ll-p[5]);p[6]+=(cf*.29)*(p[5]-p[6]);
+   p[7]+=dt*key*2^(w*2-1);
+   e=w^1.24*min(1,max(0,(1-w)*25));
+   f=e*(2.39*(p[3]-p[4])+.138*tri(p[7])+.113*tri(2.003*p[7]));
+   s=e*2.09*(p[5]-p[6]);
+   u>=d?p[0]=0;
+  );
+  k==50?(
+   f=1.04*nn*exp(-t*3.28)+.35*ping(t,key/4,.168);
+   s=.76*(rr-ll)*exp(-t*2.47);t>3.54?p[0]=0;
+  );
+  k==51||k==52?(
+   d=k==51?4.65:2.57;
+   w=min(1,u/d);
+   q=floor(w*12);
+   r=wrap(w*12);
+   rate=k==51?key*2^(2.6-q*.298):key*2^(2-q*.257);
+   p[3]+=dt*rate;vib=1+.14*tri(p[3]*.245);
+   // Twelve variable-width gates, each with rounded edges.
+   e=sin(w*$pi)^.59*(.26+.74*min(1,min(r*15,(1-r)*4)));
+   f=e*(.58*tri(p[3])+.21*tri(2*p[3])+.35*sin(tau*p[3]*vib)+.25*nn);
+   s=.42*e*(sin(w*tau*2)*tri(p[3])+.37*(ll-rr));u>=d?p[0]=0;
+  );
+  k==53?(
+   a=t-.72*unit;
+   f=.64*ping(t,key*2,.038)+(a>0?.72*ping(a,key*3,.081)+.23*ping(a,key*6,.044):0);
+   s=.33*(ping(t,key*4,.035)-(a>0?ping(a,key*6.012,.055):0));u>5.8?p[0]=0;
+  );
+  k==54?(
+   w=t/.183;
+   f=(.43+.57*abs(tri(w*3)))*nn*exp(-t*16)*min(1,t*100);
+   s=.35*(ll-rr)*exp(-t*18);t>.51?p[0]=0;
+  );
+  k==55?(
+   up=t-.057;
+   f=.47*ping(t,1193,.012)+.33*ping(t,486,.018)+.84*nn*exp(-t*90)+(up>0?.39*ping(up,1354,.011)+.28*ping(up,510,.021)+.6*nn*exp(-up*110):0);
+   s=.31*(ll-rr)*exp(-t*85);t>.27?p[0]=0;
+  );
+  k==56?(
+   d=7.6;w=min(1,u/d);
+   p[3]+=key*(1.11+4.32*(1-w)^2)*dt;
+   ph=p[3]+.07*tri(w*12);
+   s=sin($pi*w)*(.38*tri(2.003*ph)+.18*ll);
+   f=sin($pi*w)*(.53*tri(ph)+.31*tri(ph*.501)+.4*nn);
+   u>d?p[0]=0;
+  );
+  k==57?(
+   f=.55*ping(t,key*4,.67)+.38*ping(t,key*6,.32)+.27*ping(t,key*4.99,.11)+.21*nn*exp(-t*22);
+   s=.29*ping(t,key*5.989,.67)-.31*ping(t,key*4.009,.59);
+   t>5.8?p[0]=0;
+  );
+  p[1]+=dt;sl+=(f+s*width)*v;sr+=(f-s*width)*v;
+ );
+ p+=16;k+=1;
+);
+spl0=gain*sl;spl1=gain*sr;

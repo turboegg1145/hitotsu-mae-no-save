@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.lrc -text
+*.ustx -text
+*.mp3 binary
+*.mid binary
+*.flac binary

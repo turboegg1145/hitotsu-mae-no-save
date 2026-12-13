@@ -1,0 +1,52 @@
+desc:Copper / twin gain stage and open back cab
+// High-passed drive and asymmetrical clipping. The nonlinear stages are
+// evaluated twice per input sample, then passed through speaker resonances.
+tags: guitar amp distortion
+slider1:25<0,64,0.1>Preamp (dB)
+slider2:6<0,24,0.1>Drive (dB)
+slider3:155<42,720,1>Body cut (Hz)
+slider4:4380<1600,7500,1>Speaker rolloff (Hz)
+slider5:3<-12,12,.1>Presence (dB)
+slider6:-18<-48,6,.1>Output (dB)
+slider7:0<0,100,1>Parallel DI (%)
+in_pin:Left
+in_pin:Right
+out_pin:Left
+out_pin:Right
+@init
+ext_tail_size=12000;
+function shape(x) local(x2) (
+ x=max(-3,min(3,x));x2=x*x;
+ x*(27+x2)/(27+9*x2);
+);
+function stage(x) instance(cap,dc,soft,dec1,dec2,dec3) local(y) (
+ cap+=cf*(x-cap);x=(x-cap)*pre;
+ y=shape(x+.117)-.1165;
+ soft+=sf*(y-soft);
+ dc+=.0117*(soft-dc);
+ y=shape((soft-dc)*drive);
+ dec1+=aa*(y-dec1);dec2+=aa*(dec1-dec2);dec3+=aa*(dec2-dec3);
+ dec3;
+);
+function setpeak(f,q,g) instance(b0,b1,b2,a1,a2,y1,y2) local(w,u,al,inv) (
+ w=2*$pi*f/srate;u=10^(g/40);al=sin(w)/(2*q);inv=1/(1+al/u);
+ b0=(1+al*u)*inv;b1=a1=-2*cos(w)*inv;b2=(1-al*u)*inv;a2=(1-al/u)*inv;
+);
+function run(x) instance(b0,b1,b2,a1,a2,y1,y2) local(y) (
+ y=b0*x+y1; y1=b1*x-a1*y+y2;y2=b2*x-a2*y;y;
+);
+@slider
+pre=10^(slider1/20);drive=10^(slider2/20);
+cf=1-exp(-$pi*slider3/srate);
+sf=1-exp(-$pi*7600/srate);aa=1-exp(-$pi*11800/srate);
+lo=1-exp(-2*$pi*slider4/srate);hi=1-exp(-2*$pi*78/srate);
+thump.setpeak(124,1.51,4.7);mud.setpeak(430,.88,-3.6);bite.setpeak(2280,1.07,slider5);
+notch.setpeak(3860,2.75,-3.3);
+out=10^(slider6/20);mix=slider7*.01;
+@sample
+x=(spl0+spl1)*.5;
+a.stage((x+old)*.5);val=a.stage(x);old=x;
+y=notch.run(bite.run(mud.run(thump.run(val))));
+hip+=hi*(y-hip);y-=hip;
+sp1+=lo*(y-sp1);sp2+=lo*(sp1-sp2);
+spl0=spl1=out*((1-mix)*sp2+mix*shape(x*pre*.85));

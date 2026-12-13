@@ -1,0 +1,63 @@
+desc:Halo / stereo room and tape taps
+// Diffused 8-line feedback matrix with eccentric early reflections. 100% wet.
+tags: reverb delay
+slider1:1.38<.32,4.3,.01>Decay (s)
+slider2:25<0,99,.2>Pre-delay (ms)
+slider3:5400<1000,12500,1>Damping (Hz)
+slider4:215<40,1000,1>Low cut (Hz)
+slider5:0<0,100,1>Tape taps (%)
+slider6:3<1,8,.125>Taps (sixteenths)
+slider7:25<0,78,.1>Feedback (%)
+slider8:20<0,100,1>Duck (%)
+slider9:0<-28,12,.1>Return (dB)
+in_pin:Left
+in_pin:Right
+out_pin:Left
+out_pin:Right
+@init
+ext_tail_size=6*srate;idx=0;
+function initline(base,ms) instance(st,n,k,z,u,rt) (
+ st=base;n=floor(ms*srate*.001);k=0;z=0;u=0;rt=10^(-3*n/(slider1*srate));
+);
+function get() instance(st,n,k,z,u,rt) (
+ z=st[k];u+=damp*(z-u);u*rt;
+);
+function put(in) instance(st,n,k) (
+ st[k]=in;k+=1;k>=n?k=0;
+);
+function ap(x,addr,n) local(i,y,b) (
+ i=addr+(idx%n);b=i[0];y=b-x*.64;i[0]=x+y*.64;y;
+);
+@slider
+damp=1-exp(-2*$pi*slider3/srate);
+base=1-exp(-2*$pi*slider4/srate);
+a.initline(0,27.521);b.initline(12000,31.339);c.initline(24000,34.043);d.initline(36000,36.791);
+e.initline(48000,39.607);f.initline(60000,42.841);g.initline(72000,47.593);h.initline(84000,51.107);
+wet=slider5*.01;fb=slider7*.01;duck=slider8*.01;amp=10^(slider9/20);
+pre=floor(slider2*srate*.001);
+@block
+dlen=min(255000,floor(15*srate*slider6/max(40,tempo)));
+dlen2=min(255000,floor(dlen*1.333333));
+@sample
+lp+=base*(spl0-lp);rp+=base*(spl1-rp);
+il=spl0-lp;ir=spl1-rp;
+ctr=max(abs(il),abs(ir));
+duckenv+=(ctr-duckenv)*(ctr>duckenv?.004:.00014);
+t1=150000+((idx-dlen)&262143);t2=430000+((idx-dlen2)&262143);
+tl+=damp*(t1[0]-tl);tr+=damp*(t2[0]-tr);
+w1=150000+(idx&262143);w2=430000+(idx&262143);
+w1[0]=il+.17*ir+fb*tr;w2[0]=ir+.17*il+fb*tl;
+p1=710000+(idx&32767);p2=750000+(idx&32767);
+p1[0]=il+wet*.44*tl;p2[0]=ir+wet*.44*tr;
+p1=710000+((idx-pre)&32767);p2=750000+((idx-pre)&32767);
+xl=ap(ap(ap(p1[0],97000,149),100000,423),103000,719);
+xr=ap(ap(ap(p2[0],107000,227),110000,531),113000,811);
+aa=a.get();bb=b.get();cc=c.get();dd=d.get();ee=e.get();ff=f.get();gg=g.get();hh=h.get();
+sum=.25*(aa+bb+cc+dd+ee+ff+gg+hh);
+a.put(.44*xl+bb-sum); b.put(.42*xr+cc-sum); c.put(.39*xl+ff-sum); d.put(.33*xr+ee-sum);
+e.put(-.48*xl+gg-sum);f.put(-.38*xr+hh-sum);g.put(-.36*xl+dd-sum);h.put(-.29*xr+aa-sum);
+vl=.57*(a.z-c.z+e.z+g.z)+.18*xl+.19*(b.z-f.z);
+vr=.57*(b.z-d.z+f.z+h.z)+.18*xr+.19*(e.z-a.z);
+gain=amp/(1+duck*17*duckenv);
+spl0=gain*(vl*(1-.68*wet)+wet*tl);spl1=gain*(vr*(1-.68*wet)+wet*tr);
+idx+=1;

@@ -1,0 +1,91 @@
+desc:Glass | polyphonic keys, bass and lead
+tags: instrument synthesizer
+slider1:0<0,6,1{Bass,Edge,Gate,Arcade,Reed,Bell,Key}>Voice
+slider2:-8<-48,6,.1>Level (dB)
+slider3:3<.1,450,.1>Attack (ms)
+slider4:210<5,1800,1>Decay (ms)
+slider5:69<0,100,1>Sustain
+slider6:55<2,1800,1>Release (ms)
+slider7:5900<240,18800,1>Cutoff (Hz)
+slider8:3<0,18,.1>Saturation (dB)
+slider9:.29<.06,.93,.01>Duty cycle
+slider10:4<0,23,.1>Stereo detune (cents)
+slider11:0<0,80,.1>Vibrato (cents)
+slider12:6.8<1,15,.1>Rate (Hz)
+slider13:2<.5,24,.5>Pitch bend
+slider14:0<-24,24,1>Transpose
+slider15:50<0,100,1>Timbre
+in_pin:none
+out_pin:Left
+out_pin:Right
+@init
+tau=2*$pi;isr=1/srate; ptr=0;ext_tail_size=srate*3;
+function clip(t) local(z) ( t=min(3,max(-3,t)); z=t*t; t*(27+z)/(27+9*z); );
+function step(p,dt) local(x) (
+ p<dt ? (x=p/dt;2*x-x*x-1): p>1-dt ? (x=(p-1)/dt;x*x+2*x+1):0;
+);
+function voice(t,v,d,e,w) local(sq,sw,u,k,a,si,j) (
+ u=t+w;u-=floor(u);si=sin(t*tau);sw=2*t-1-step(t,d);
+ sq=(t<w?1:-1)+step(t,d)-step(t<w?t-w+1:t-w,d)-(w*2-1);
+ k=slider1;
+ k==0? .57*si+.29*sq+.27*sin(2*t*tau)+.16*sin(3*t*tau)+c*.53*sw:
+ k==1? .53*sq-.54*sw+si*.22+.156*sin(2*tau*t)+sin(t*tau+sin(2*t*tau)*c)*.36:
+ k==2? .53*sw-.43*sq-.21*si-c*.24*sin(2*t*tau):
+ k==3? (sq*.67+si*.33-c*.44*sw):
+ k==4? (a=c*.45+.52; sin(t*tau+a*sin(t*tau*2))*.46+.32*sq-.51*sw-c*.17*sin(2*t*tau)):
+ k==5? (sin(t*tau+(2.7*c*e+.28)*sin(3*t*tau))+.16*sin(5*t*tau)*v):
+ (.6*sin(t*tau+e*.92*sin(t*tau*2))+.27*sin(t*tau*2)+.23*sin(t*tau*3)+.36*sq-.21*sw);
+);
+function off(no) local(i) (
+ i=4200;loop(20,i[0]==1 && no==i[1]?(i[0]=2;i[7]=0;);i+=16;);
+);
+function onset(no,velocity) local(p) (
+ off(no);p=4200+ptr*16;
+ p[0]=1;p[1]=no;p[2]=velocity;p[3]=0;p[4]=0;p[5]=0;p[6]=0;p[7]=0;
+ p[8]=440*2^((no-69+slider14)/12)/srate;p[9]=0;p[10]=0;p[11]=0;p[12]=0;
+ ptr=(ptr+1)%20;
+);
+@slider
+out=10^(slider2*.05);att=slider3*.001;dec=slider4*.001;sus=slider5*.01;rel=slider6*.001;
+drive=10^(slider8*.05);
+det=2^(slider10/2400); vib=slider11/1200;
+smooth=1-exp(-440*isr); c=slider15*.01; w=slider9;
+wf=1-exp(-tau*min(.415,slider7*isr));
+@block
+ev=idx=clk=0;
+while(midirecv(ts,status,no,vel))(
+ typ=status&240;
+ (typ==128||typ==144||typ==224||typ==176)&&ev<4088 ? (
+  ev[0]=ts;ev[1]=typ;ev[2]=no;ev[3]=vel;ev+=4;
+ );
+);
+@sample
+while(idx<ev&&idx[0]<=clk)(
+ typ=idx[1];no=idx[2];vel=idx[3];
+ typ==144&&vel>0?onset(no,vel/127);
+ typ==128||typ==144&&vel==0?off(no);
+ typ==224?(bend=(no+vel*128-8192)*slider13/(8192*12););
+ typ==176&&no==123?(j=4200;loop(20,j[0]==1?j[0]=2;j+=16;););
+ idx+=4;
+);
+clk+=1;pb+=smooth*(bend-pb);pl=pr=0;p=4200;
+loop(20,
+ p[0]?(
+  age=p[3];s=exp(-max(0,age-att)*2.7/dec);
+  p[0]==1?(level=min(1,age/att)*(sus+(1-sus)*s);p[6]=level;):
+  (level=p[6]*exp(-6.5*p[7]/rel);p[7]+=isr;p[7]>rel?p[0]=0;);
+  a=level*p[2]^1.36;
+  inc=min(.32,p[8]*2^(pb+vib*sin(tau*slider12*age)*min(1,max(0,age-.026)*9)));
+  d=inc/det;e=inc*det;
+  l=voice(p[4],p[2],d,s,w);r=voice(p[5],p[2],e,s,w);
+  p[4]+=d;p[4]-=floor(p[4]);p[5]+=e;p[5]-=floor(p[5]);
+  g=slider1==0?wf*(.47+.53*s):wf*(.76+.24*s);
+  p[9]+=g*(l-p[9]);p[10]+=g*(r-p[10]);p[11]+=g*(p[9]-p[11]);p[12]+=g*(p[10]-p[12]);
+  pl+=a*p[11];pr+=a*p[12];
+  p[3]+=isr;
+ );
+ p+=16;
+);
+dcL+=.0024*(pl-dcL);dcR+=.0024*(pr-dcR);
+spl0=out*clip((pl-dcL)*drive);spl1=out*clip((pr-dcR)*drive);
+

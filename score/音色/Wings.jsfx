@@ -1,0 +1,42 @@
+desc:Wings | reflected attack and side sparkle
+tags: stereo delay
+slider1:0<-9,9,.05>Attack sheen (dB)
+slider2:3600<1200,7800,5>Centre
+slider3:1<.24,5,.01>Q
+slider4:0<-6,12,.1>Air in sides (dB)
+slider5:12<0,65,.1>Early reflections (%)
+slider6:2000<190,7000,5>Reflections low cut
+slider7:1<.55,1.8,.01>Room length
+in_pin:L
+in_pin:R
+out_pin:L
+out_pin:R
+@init
+function bell(f,db,q) instance(a1,a2,b0,b1,b2,z1,z2) local(w,a,d,al)(
+ w=2*$pi*f/srate;
+ a=10^(db/40);al=sin(w)/(2*q);
+ d=1/(1+al/a);a1=-2*cos(w)*d;a2=(1-al/a)*d;
+ b0=(1+al*a)*d;b1=a1;b2=(1-al*a)*d;
+);
+function eq(x) instance(a1,a2,b0,b1,b2,z1,z2) local(y)(
+ y=z1+x*b0;z1=z2+x*b1-y*a1;z2=x*b2-y*a2;y;
+);
+i=0;ext_tail_size=srate*.12;
+@slider
+ml.bell(slider2,slider1,slider3);
+mr.bell(slider2,slider1,slider3);
+air=10^(slider4/20)-1;
+hf=1-exp(-2*$pi*2820/srate);lp=1-exp(-2*$pi*12880/srate);
+hp=1-exp(-2*$pi*slider6/srate);
+amt=slider5*.01;dt=srate*slider7*.001;
+a=floor(7.3*dt);b=floor(11.1*dt);c=floor(16.69*dt);d=floor(23.9*dt);
+@sample
+l=ml.eq(spl0);r=mr.eq(spl1);
+s=(l-r)*.5;m=(l+r)*.5;
+cut+=hf*(s-cut);up+=lp*(s-cut-up);
+low+=hp*(m-low);
+tl+=lp*(m-low-tl);
+i[0]=tl;
+s=s+up*air+amt*((i-a & 16383)[0]-.63*(i-b & 16383)[0]+.39*(i-c & 16383)[0]-.49*(i-d & 16383)[0]);
+i=(i+1)&16383;
+spl0=m+s;spl1=m-s;

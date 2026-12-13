@@ -1,0 +1,42 @@
+desc:Silk / vocal resonance control
+// Two independent band-pass detectors. Each removes a fraction of the
+// filtered signal only where a held vowel has crossed the threshold.
+tags: vocal de-esser dynamics
+slider1:2890<800,6000,5:log>Lower centre (Hz)
+slider2:-31<-52,-9,.1>Lower threshold (dB)
+slider3:2.15<0,6,.05>Lower range (dB)
+slider4:5650<2900,12000,5:log>Upper centre (Hz)
+slider5:-36<-52,-9,.1>Upper threshold (dB)
+slider6:2.5<0,6,.05>Upper range (dB)
+slider7:0<-6,6,.05>Makeup (dB)
+in_pin:Left
+in_pin:Right
+out_pin:Left
+out_pin:Right
+@init
+ext_tail_size=5000;
+function set(f,q,th,depth,att,rel)
+ instance(b0,a1,a2,rat,maxCut,atk,dec) local(ang,al,z) (
+ ang=f*2*$pi/srate; al=sin(ang)/(2*q); z=1/(1+al);
+ b0=al*z; a1=-2*cos(ang)*z; a2=(1-al)*z;
+ rat=10^(-th*.1);maxCut=1-10^(-depth*.05);
+ atk=1-exp(-1000/(srate*att));dec=1-exp(-1000/(srate*rel));
+);
+function pass()
+ instance(b0,a1,a2,rat,maxCut,atk,dec,l1,l2,r1,r2,energy,amt)
+ local(l,r,x,k) (
+ l=b0*spl0+l1;r=b0*spl1+r1;
+ l1=l2-a1*l; l2=-b0*spl0-a2*l;
+ r1=r2-a1*r; r2=-b0*spl1-a2*r;
+ x=.5*(l*l+r*r);
+ energy+=(x-energy)*(x>energy?atk:dec);
+ k=max(0,energy*rat-1);
+ amt=maxCut*k/(k+3.8);
+ spl0-=l*amt;spl1-=r*amt;
+);
+@slider
+low.set(slider1,1.7,slider2,slider3,7.1,68);
+up.set(slider4,1.37,slider5,slider6,2.4,46);
+gain=10^(slider7*.05);
+@sample
+low.pass();up.pass();spl0*=gain;spl1*=gain;
