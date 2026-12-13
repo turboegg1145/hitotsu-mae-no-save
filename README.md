@@ -6,7 +6,7 @@
 
 [听全曲 MP3](https://raw.githubusercontent.com/turboegg1145/hitotsu-mae-no-save/main/audio/Hitotsu.mp3) · [纯伴奏](https://raw.githubusercontent.com/turboegg1145/hitotsu-mae-no-save/main/audio/Instrumental.mp3) · [日中双语歌词](audio/Hitotsu.lrc) · [24 位无损](https://raw.githubusercontent.com/turboegg1145/hitotsu-mae-no-save/main/session/Master.flac) · [下载整个工程 ZIP](https://github.com/turboegg1145/hitotsu-mae-no-save/archive/refs/heads/main.zip)
 
-这首歌由 **turboegg1145 与 OpenAI Codex 协作制作**。人负责选声、听评、指出具体的不适和决定保留哪一版，也提出了「谢谢」时整段渐轻的处理。Codex 参与构思、写词曲、编曲、调声、编写工具和反复渲染修改。歌声由 OpenUtau 调用重音テト UTAU 声库合成，器乐及混音在 REAPER 中完成。
+这首歌由 **turboegg1145 与 OpenAI Codex/GPT-6.3 Astra 协作制作**。人负责选声、听评、指出具体的不适和决定保留哪一版，也提出了「谢谢」时整段渐轻的处理。Codex 参与构思、写词曲、编曲、调声、编写工具和反复渲染修改。歌声由 OpenUtau 调用重音テト UTAU 声库合成，器乐及混音在 REAPER 中完成。
 
 ## 打开工程
 
