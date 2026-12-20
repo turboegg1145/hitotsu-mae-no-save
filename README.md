@@ -26,6 +26,6 @@
 - [副歌](score/chorus.mjs) 的 `chorusWords()` 管落字，[渐弱](score/下半段/dynamics.mjs) 管各组推子，[结尾](score/结尾/finish.mjs) 管最后的分工。
 - 用 Node.js 22 运行 `node scripts/check.mjs`。无需 npm 安装，重新生成的文件写入 `build/`。校验以本次发布为基准，改谱后预期会有差异。
 
-## MIT
+## License
 
-本仓库中发布者有权许可的全部原创内容，包括词曲、翻译、录音、工程、脚本、效果器与文档，统一采用 [MIT License](LICENSE)。重音テト、第三方工具、音色和采样的权利仍归各自权利人。仓库不附带这些声库、插件安装包或原始采样。具体来源及条款见[环境说明](docs/environment.md)。
+本仓库中发布者有权许可的全部原创内容，包括词曲、翻译、录音、工程、脚本、效果器与文档，统一采用 [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)。重音テト、第三方工具、音色和采样的权利仍归各自权利人。仓库不附带这些声库、插件安装包或原始采样。具体来源及条款见[环境说明](docs/environment.md)。
